@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+
+body { font-family: sans-serif; background: #03f5c0; }
+h1 { color: #ff00dd; }
+
+details {
+border: 1px solid #CCCCCC;
+border-radius: 8px;
+padding: 10px;
+}
+summary { cursor: pointer; font-weight: bold; }
+img {
+border-radius: 12px;
+box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+button {
+padding: 10px 20px;
+border: none;
+border-radius: 6px;
+background: #2ECC71;
+color: white;
+cursor: pointer;
+transition: 0.2s;
+}
+button:hover { background: #ff00bf; }
+</style>
+
+</head>
+<body>
+<h1>ASIA</h1>
+<button id="myBtn">กดกดกดกด</button>
+<script>
+document.getElementById("myBtn")
+.addEventListener("click", function () {
+alert("กดตะไมขะ");
+});
+</script>
+</body>
+<img src="cat2.jpg" alt="A cute cat" width="300">
+</html>
