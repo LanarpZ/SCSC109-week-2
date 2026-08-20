@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมไพ่แคง คาสิโน - VS AI</title>
+    <style>
+        /* สไตล์พื้นหลังคาสิโน (โต๊ะสักหลาดเขียว + ขอบไม้) */
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle, #1a5e20 0%, #0d3b13 70%, #051a08 100%);
+            border: 15px solid #3e2723;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+            font-family: 'Tahoma', sans-serif;
+            color: #fff;
+            min-height: 95vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: #ffd700;
+            text-shadow: 2px 2px 4px #000;
+            margin-top: 15px;
+        }
+
+        .play-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .player-zone {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 12px;
+            width: 80%;
+            text-align: center;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .cards-container {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+            min-height: 110px;
+        }
+
+        /* สไตล์ใบไพ่ */
+        .card {
+            width: 70px;
+            height: 100px;
+            background-color: white;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 5px;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+            font-weight: bold;
+            font-size: 18px;
+            user-select: none;
+        }
+
+        .card.red { color: #d32f2f; }
+        .card.black { color: #212121; }
+        
+        .card.back {
+            background: linear-gradient(135deg, #b71c1c 25%, #880e4f 100%);
+            border: 2px solid #fff;
+        }
+
+        /* ปุ่มกดสไตล์คาสิโน */
+        .controls {
+            margin-bottom: 25px;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px #999;
+            transition: 0.2s;
+        }
+
+        button:active {
+            box-shadow: 0 2px #666;
+            transform: translateY(2px);
+        }
+
+        .btn-draw { background: #2196F3; color: white; }
+        .btn-kaeng { background: #FFD700; color: #000; }
+        .btn-restart { background: #4CAF50; color: white; }
+
+        #status {
+            font-size: 20px;
+            color: #ffeb3b;
+            text-shadow: 1px 1px 2px #000;
+            height: 30px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>CASINO KAENG (ไพ่แคง)</h1>
+
+    <div class="play-area">
+        <div class="player-zone">
+            <h3>🤖 AI (คู่แข่ง)</h3>
+            <div id="ai-cards" class="cards-container"></div>
+            <p>แต้มในมือ: <span id="ai-score">?</span></p>
+        </div>
+
+        <div id="status">กด "เริ่มเกมใหม่" เพื่อแจกไพ่</div>
+
+        <div class="player-zone">
+            <h3>👤 ผู้เล่น (คุณ)</h3>
+            <div id="player-cards" class="cards-container"></div>
+            <p>แต้มในมือ: <span id="player-score">0</span></p>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-draw" onclick="drawCard()">จั่วไพ่</button>
+        <button class="btn-kaeng" onclick="callKaeng()">แคง! (เปิดไพ่วัดแต้ม)</button>
+        <button class="btn-restart" onclick="startGame()">เริ่มเกมใหม่</button>
+    </div>
+
+    <script>
+        const suits = ['♠', '♥', '♦', '♣'];
+        const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+        let deck = [];
+        let playerHand = [];
+        let aiHand = [];
+        let gameOver = false;
+
+        function createDeck() {
+            deck = [];
+            for (let suit of suits) {
+                for (let value of values) {
+                    deck.push({ suit, value });
+                }
+            }
+            deck.sort(() => Math.random() - 0.5); // สลับไพ่
+        }
+
+        function getCardValue(card) {
+            if (['J', 'Q', 'K'].includes(card.value)) return 10;
+            if (card.value === 'A') return 1;
+            return parseInt(card.value);
+        }
+
+        function calculateScore(hand) {
+            return hand.reduce((sum, card) => sum + getCardValue(card), 0);
+        }
+
+        function renderCard(card, isHidden = false) {
+            const div = document.createElement('div');
+            if (isHidden) {
+                div.className = 'card back';
+            } else {
+                const isRed = ['♥', '♦'].includes(card.suit);
+                div.className = `card ${isRed ? 'red' : 'black'}`;
+                div.innerHTML = `<div>${card.value}</div><div>${card.suit}</div>`;
+            }
+            return div;
+        }
+
+        function updateUI(showAI = false) {
+            const playerContainer = document.getElementById('player-cards');
+            const aiContainer = document.getElementById('ai-cards');
+            
+            playerContainer.innerHTML = '';
+            aiContainer.innerHTML = '';
+
+            playerHand.forEach(card => playerContainer.appendChild(renderCard(card)));
+            aiHand.forEach(card => aiContainer.appendChild(renderCard(card, !showAI)));
+
+            document.getElementById('player-score').innerText = calculateScore(playerHand);
+            document.getElementById('ai-score').innerText = showAI ? calculateScore(aiHand) : '?';
+        }
+
+        function startGame() {
+            createDeck();
+            gameOver = false;
+            document.getElementById('status').innerText = 'ตาของคุณ: เลือก "จั่วไพ่" หรือกด "แคง!"';
+            
+            // แจกไพ่เริ่มต้นคนละ 3 ใบ
+            playerHand = [deck.pop(), deck.pop(), deck.pop()];
+            aiHand = [deck.pop(), deck.pop(), deck.pop()];
+
+            updateUI(false);
+        }
+
+        function drawCard() {
+            if (gameOver) return;
+            if (playerHand.length >= 5) {
+                alert('ไพ่ในมือเต็มแล้ว (สูงสุด 5 ใบ)');
+                return;
+            }
+            if (deck.length > 0) {
+                playerHand.push(deck.pop());
+                updateUI(false);
+                aiTurn();
+            } else {
+                document.getElementById('status').innerText = 'ไพ่หมดสำรับแล้ว! ต้องกดแคงเท่านั้น';
+            }
+        }
+
+        function aiTurn() {
+            if (gameOver) return;
+            const aiScore = calculateScore(aiHand);
+            
+            // AI Decision logic: ถ้าแต้มน้อยกว่าหรือเท่ากับ 10 มีโอกาสแคงสูง
+            if (aiScore <= 10 && Math.random() > 0.3) {
+                document.getElementById('status').innerText = 'AI ขอ "แคง"!';
+                finishGame();
+            } else if (aiHand.length < 5 && deck.length > 0 && aiScore > 18) {
+                // ถ้าแต้มเยอะ AI จะจั่วเพิ่ม
+                aiHand.push(deck.pop());
+                updateUI(false);
+            }
+        }
+
+        function callKaeng() {
+            if (gameOver) return;
+            document.getElementById('status').innerText = 'คุณขอ "แคง"!';
+            finishGame();
+        }
+
+        function finishGame() {
+            gameOver = true;
+            const playerScore = calculateScore(playerHand);
+            const aiScore = calculateScore(aiHand);
+
+            updateUI(true);
+
+            let result = '';
+            if (playerScore < aiScore) {
+                result = `🎉 คุณชนะ! (คุณ: ${playerScore} แต้ม | AI: ${aiScore} แต้ม)`;
+            } else if (playerScore > aiScore) {
+                result = `❌ คุณแพ้! (คุณ: ${playerScore} แต้ม | AI: ${aiScore} แต้ม)`;
+            } else {
+                result = `🤝 เสมอกัน! (${playerScore} แต้มเท่ากัน)`;
+            }
+
+            document.getElementById('status').innerText = result;
+        }
+
+        // เริ่มเกมทันทีที่โหลดหน้าเว็บ
+        startGame();
+    </script>
+</body>
+</html>
